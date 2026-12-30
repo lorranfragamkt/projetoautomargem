@@ -1,0 +1,63 @@
+-- Enforce branch scope, immutable ledger and lifecycle invariants.
+create or replace function public.lock_direct_expense_vehicle()
+returns trigger language plpgsql security definer set search_path=public as $$
+declare v_org uuid; v_branch uuid;
+begin
+ if new.vehicle_id is not null and new.is_vehicle_direct then
+   select organization_id,branch_id into v_org,v_branch from public.vehicles where id=new.vehicle_id and deleted_at is null;
+   if not found then raise exception 'Veículo não encontrado ou inativo'; end if;
+   if new.organization_id<>v_org then raise exception 'Veículo pertence a outra organização'; end if;
+   if new.branch_id<>v_branch then raise exception 'Despesa direta deve acompanhar a filial operacional do veículo'; end if;
+ end if;
+ return new;
+end $$;
+create trigger expenses_lock_vehicle before insert or update of vehicle_id,branch_id,organization_id,is_vehicle_direct on public.expenses for each row execute function public.lock_direct_expense_vehicle();
+
+create or replace function public.validate_financial_transaction_origin()
+returns trigger language plpgsql security definer set search_path=public as $$
+begin
+ if not public.can_access_branch(new.organization_id,new.branch_id,true) then raise exception 'Sem permissão para movimentar esta filial'; end if;
+ if new.vehicle_id is not null and not exists(select 1 from public.vehicles v where v.id=new.vehicle_id and v.organization_id=new.organization_id) then raise exception 'Veículo incompatível com a organização'; end if;
+ if new.expense_id is not null and not exists(select 1 from public.expenses e where e.id=new.expense_id and e.organization_id=new.organization_id) then raise exception 'Despesa incompatível com a organização'; end if;
+ if new.sale_id is not null and not exists(select 1 from public.sales s where s.id=new.sale_id and s.organization_id=new.organization_id) then raise exception 'Venda incompatível com a organização'; end if;
+ return new;
+end $$;
+create trigger financial_transaction_validate before insert on public.financial_transactions for each row execute function public.validate_financial_transaction_origin();
+
+create or replace function public.prevent_ledger_mutation()
+returns trigger language plpgsql as $$
+begin raise exception 'Livro financeiro é imutável; registre estorno e novo lançamento'; end $$;
+create trigger financial_transactions_immutable before update or delete on public.financial_transactions for each row execute function public.prevent_ledger_mutation();
+
+create or replace function public.prevent_vehicle_delete_with_movements()
+returns trigger language plpgsql security definer set search_path=public as $$
+begin
+ if exists(select 1 from public.expenses where vehicle_id=old.id)
+ or exists(select 1 from public.sales where vehicle_id=old.id)
+ or exists(select 1 from public.financial_transactions where vehicle_id=old.id)
+ then raise exception 'Não é permitido excluir veículo com movimentações vinculadas'; end if;
+ return old;
+end $$;
+create trigger vehicles_no_delete_with_movements before delete on public.vehicles for each row execute function public.prevent_vehicle_delete_with_movements();
+
+create or replace function public.touch_updated_at()
+returns trigger language plpgsql as $$ begin new.updated_at=now(); return new; end $$;
+create trigger organizations_touch before update on public.organizations for each row execute function public.touch_updated_at();
+create trigger vehicles_touch before update on public.vehicles for each row execute function public.touch_updated_at();
+create trigger expenses_touch before update on public.expenses for each row execute function public.touch_updated_at();
+
+create or replace function public.bootstrap_organization(p_name text,p_slug text,p_branch_name text default 'Matriz')
+returns jsonb language plpgsql security definer set search_path=public as $$
+declare v_org uuid; v_branch uuid;
+begin
+ if auth.uid() is null then raise exception 'Autenticação obrigatória'; end if;
+ insert into public.organizations(name,slug) values(trim(p_name),lower(trim(p_slug))) returning id into v_org;
+ insert into public.branches(organization_id,name) values(v_org,trim(p_branch_name)) returning id into v_branch;
+ insert into public.organization_memberships(organization_id,user_id,role) values(v_org,auth.uid(),'owner');
+ insert into public.branch_memberships(organization_id,branch_id,user_id,can_read,can_write) values(v_org,v_branch,auth.uid(),true,true);
+ insert into public.expense_categories(organization_id,name,is_system) values
+ (v_org,'Preparação',true),(v_org,'Manutenção',true),(v_org,'Documentação',true),(v_org,'Transporte',true),(v_org,'Comercial',true),(v_org,'Administrativa',true);
+ return jsonb_build_object('organization_id',v_org,'branch_id',v_branch);
+end $$;
+revoke all on function public.bootstrap_organization(text,text,text) from public;
+grant execute on function public.bootstrap_organization(text,text,text) to authenticated;
