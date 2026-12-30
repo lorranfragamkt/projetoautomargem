@@ -48,7 +48,6 @@ export function calculateVehicleFinancials(input: VehicleFinancialInput): Financ
  const capitalDisbursed = acquisition.plus(paidExpenseCash);
 
  const activeSale = input.sale?.status === "confirmed" ? input.sale : null;
- const hasSale = Boolean(activeSale);
  const revenue = activeSale ? dec(activeSale.gross_amount) : null;
  const grossProfit = revenue ? revenue.minus(incurredCost) : null;
  const contribution = grossProfit && activeSale ? grossProfit.minus(dec(activeSale.variable_costs)) : null;
