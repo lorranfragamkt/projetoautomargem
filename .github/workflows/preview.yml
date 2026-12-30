@@ -44,4 +44,4 @@ jobs:
         with:
           deno-version: v2.x
       - name: Verificar Edge Function
-        run: deno check supabase/functions/invite-member/index.ts
+        run: deno check --node-modules-dir=none supabase/functions/invite-member/index.ts
