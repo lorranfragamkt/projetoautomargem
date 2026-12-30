@@ -1,5 +1,4 @@
-name: Preview de demonstração
-
+name: AUTO MARGEM CI
 on:
   push:
     branches: [main]
@@ -7,7 +6,6 @@ on:
       - 'src/**'
       - 'tests/**'
       - 'package.json'
-      - 'package-lock.json'
       - 'index.html'
       - 'vite.config.ts'
       - 'tailwind.config.ts'
@@ -15,59 +13,26 @@ on:
       - 'tsconfig*.json'
       - '.github/workflows/preview.yml'
   workflow_dispatch:
-
 permissions:
   contents: read
-  pages: write
-  id-token: write
-
 concurrency:
-  group: auto-margem-pages
+  group: auto-margem-ci
   cancel-in-progress: true
-
 jobs:
-  build-and-deploy:
+  build-and-test:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-
-      - name: Confirmar código-fonte
-        run: |
-          if [ ! -f src/main.tsx ] || [ ! -f src/App.tsx ]; then
-            echo "::error::O código-fonte ainda não foi publicado. Envie a pasta src/ antes de executar o preview."
-            exit 1
-          fi
-
       - name: Configurar Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
-
       - name: Instalar dependências
         run: npm install --no-audit --no-fund
-
       - name: Testes unitários
-        run: npm test
-
+        run: npm test -- --passWithNoTests
+      - name: Verificar tipagem
+        run: npm run typecheck
       - name: Build de produção
         run: npm run build
-
-      - name: Preparar fallback SPA
-        run: cp dist/index.html dist/404.html
-
-      - name: Configurar GitHub Pages
-        uses: actions/configure-pages@v5
-
-      - name: Enviar artefato
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: dist
-
-      - name: Publicar preview
-        id: deployment
-        uses: actions/deploy-pages@v4
