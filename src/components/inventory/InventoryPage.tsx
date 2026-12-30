@@ -4,7 +4,7 @@ import {Plus,Search,CarFront,ChevronRight,X,Calculator} from 'lucide-react';
 import {useTenant} from '../../contexts/TenantContext';
 import {createVehicle,listVehicles} from '../../services/vehicleService';
 import {calculatePurchaseCeiling} from '../../domain/financialEngine';
-import {currency,dateBR} from '../../lib/format';
+import {currency} from '../../lib/format';
 import type {Vehicle,VehicleStatus} from '../../types/database';
 import VehicleDetail from './VehicleDetail';
 const statusLabel:Record<VehicleStatus,string>={preparation:'Preparação',available:'Disponível',reserved:'Reservado',sold:'Vendido',transferred:'Transferido'};
