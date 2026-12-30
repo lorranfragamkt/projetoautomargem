@@ -23,6 +23,18 @@ describe("calculateVehicleFinancials", () => {
   expect(result.capitalDisbursed).toBe("51000.00"); expect(result.dailyOpportunityCost).toBe("25.50");
   expect(result.accumulatedOpportunityCost).toBe("765.00"); expect(result.daysInStock).toBe(30);
  });
+ it("accrues opportunity cost from the actual cash movement dates", () => {
+  const result = calculateVehicleFinancials({
+   vehicle, expenses: [{ amount: "1000", amount_paid: "1000", status: "paid" }],
+   monthlyOpportunityRate: "1.5", asOfDate: "2026-01-31",
+   capitalTransactions: [
+    { amount: "50000", kind: "acquisition", direction: "out", occurred_at: "2026-01-01T12:00:00Z" },
+    { amount: "1000", kind: "expense_payment", direction: "out", occurred_at: "2026-01-16T12:00:00Z" }
+   ]
+  });
+  expect(result.dailyOpportunityCost).toBe("25.50");
+  expect(result.accumulatedOpportunityCost).toBe("757.50");
+ });
  it("counts bank return and consortium as extra revenue, warranty and commission snapshots once", () => {
   const result = calculateVehicleFinancials({
    vehicle, expenses: [], sale: { gross_amount: "60000", variable_costs: "500", status: "confirmed", sale_date: "2026-01-31", delivery_date: "2026-02-02" },
