@@ -85,3 +85,23 @@ Implementar as telas e operações pendentes listadas na seção 4, seguindo os 
 ## 7. Bloqueio atual
 
 A infraestrutura de preview pode ser preparada no repositório, mas o preview só poderá compilar quando a árvore de código do pacote estiver efetivamente publicada. A inspeção confirmou que a branch atual ainda não contém essa árvore.
+
+## 8. Achados adicionais da revisão de código e banco
+
+### Segurança / backend
+- As policies da tabela `documents` verificam acesso à entidade vinculada, mas as policies de `storage.objects` da migration 0002 verificam somente associação à organização pelo primeiro segmento do caminho. Assim, um membro limitado a uma filial pode conseguir ler objetos de outras filiais da mesma organização se conhecer/obtiver o caminho. Antes de armazenar documentos reais, a autorização do Storage precisa herdar o escopo da entidade vinculada, ou o acesso precisa ser mediado por URLs assinadas geradas após validação de filial.
+- A trigger `lock_direct_expense_vehicle` da migration 0007 corrige `branch_id` de despesas diretas para a filial operacional do veículo e rejeita divergências. É uma proteção útil, mas precisa de testes específicos durante transferências de veículo e mudança de responsabilidade.
+- A trigger `validate_financial_transaction_origin` também valida acesso à filial no momento da gravação do livro financeiro. Esse controle é importante porque algumas RPCs validam papel organizacional e deixam a validação de filial para a trigger. O comportamento precisa ser testado por papel e por filial, não apenas lido no SQL.
+- A autorização de leitura de `audit_logs` e `branch_memberships` merece decisão explícita: as policies iniciais são organizacionais, não estritamente limitadas à filial.
+
+### UX / integridade operacional
+- O formulário de cadastro cria veículos com status `preparation`, mas a interface atual não apresenta um fluxo claro para mudar o veículo para `available`. Como a tela de vendas só oferece veículos disponíveis/reservados, o usuário pode cadastrar um veículo e não conseguir avançar pelo fluxo comercial sem uma operação adicional que ainda não está exposta.
+- O simulador recebe o valor de aquisição e custos adicionais digitados manualmente; ele não soma automaticamente as despesas diretas já registradas para o veículo. O resultado é um cenário hipotético e pode divergir da rentabilidade real exibida após a integração dos custos.
+- O formulário de aquisição usa coerção para `number` antes de converter o valor para string. Para preservar a representação decimal digitada desde a entrada, o valor monetário deve permanecer como string e ser validado sem conversão binária no formulário.
+- O modo demonstração é volátil: alterações são mantidas em memória e desaparecem ao recarregar a página. Isso é aceitável para um preview visual, mas precisa ser informado de forma visível e não pode ser confundido com persistência real.
+
+## 9. Infraestrutura de preview preparada
+
+Foi adicionado `.github/workflows/preview.yml`, que instala dependências, executa testes unitários, compila o projeto, cria fallback SPA e publica o artefato no GitHub Pages. O `vite.config.ts` agora define o caminho base `/projetoautomargem/` em GitHub Actions.
+
+O workflow verifica a existência de `src/main.tsx` e `src/App.tsx` antes de compilar. Como esses arquivos ainda não estão na branch, a publicação permanece bloqueada até a restauração da árvore de código. O GitHub Pages também precisa estar habilitado para publicação por Actions nas configurações do repositório.
