@@ -1,5 +1,5 @@
 import {useState,type ReactNode} from 'react';
-import {Activity,BarChart3,Car,ChevronDown,Command,LayoutDashboard,Menu,Moon,Settings,Wallet, X,LogOut,Sun,Building2} from 'lucide-react';
+import {Activity,BarChart3,Car,ChevronDown,Command,LayoutDashboard,Menu,Moon,Settings,Wallet,LogOut,Sun,Building2} from 'lucide-react';
 import {useAuth} from '../../contexts/AuthContext';import {useTenant} from '../../contexts/TenantContext';import {useTheme} from '../../contexts/ThemeContext';
 export type AppSection='dashboard'|'inventory'|'finance'|'sales'|'reports'|'settings';
 const navigation:{id:AppSection;label:string;icon:typeof LayoutDashboard;group:string}[]=[
