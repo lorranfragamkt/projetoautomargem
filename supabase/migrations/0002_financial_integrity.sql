@@ -96,8 +96,7 @@ grant execute on function public.delete_vehicle_if_unlinked(uuid) to authenticat
 
 -- Member management is performed through role-checked operations.
 drop policy if exists org_members_admin on public.organization_memberships;
-create policy org_members_admin_delete on public.organization_memberships for delete
- using(public.has_org_role(organization_id,array['owner','admin']::public.org_role[]));
+-- No direct membership writes: invitations use the server function and profile changes use manage_org_member.
 
 create or replace function public.manage_org_member(p_org uuid,p_user uuid,p_role public.org_role,p_active boolean)
 returns void language plpgsql security definer set search_path=public as $$
