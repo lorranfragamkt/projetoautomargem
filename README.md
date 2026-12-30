@@ -1,59 +1,101 @@
 # AUTO MARGEM
 
-SaaS de gestão financeira e rentabilidade por veículo para lojas independentes de seminovos.
+SaaS de gestão financeira e operacional por veículo para lojas independentes de seminovos e usados.
 
 ## Stack
-- React 19 + TypeScript + Vite
-- Tailwind CSS, React Router e TanStack Query
-- React Hook Form + Zod
-- Supabase Auth / PostgreSQL / Storage
+
+- React 19, TypeScript e Vite
+- Tailwind CSS
+- Supabase Auth, PostgreSQL, Row Level Security e Storage
+- Supabase Edge Functions para convites de membros
 - Decimal.js para cálculos monetários
-- Vitest e Playwright
+- Vitest, Playwright, jsPDF e SheetJS
 
-## Requisitos
-- Node.js 22 LTS ou superior
-- npm 10 ou superior
-- Projeto Supabase para persistência e autenticação reais
+## Banco Supabase provisionado
 
-## Rodar localmente
+O projeto Supabase de produção **Projeto Auto Margem** (referência **mpuafvhrvajiucvxdnep**) está provisionado.
+
+- Migrations **0001 a 0017** aplicadas em sequência e registradas no histórico remoto.
+- 17 tabelas no schema **public**, todas com RLS habilitado.
+- Políticas de acesso por organização e filial nas tabelas multi-tenant.
+- Bucket privado **auto-margem-documents**, com limite de 20 MB e quatro políticas de Storage.
+- RPCs transacionais para despesas, vendas, recebimentos, transferências, comissões e pagamentos.
+- Funções SECURITY DEFINER sem permissão de execução para o papel anon.
+- Tipos TypeScript regenerados a partir do schema remoto.
+
+### Edge Function
+
+A função **invite-member** está implantada no projeto Supabase, status **ACTIVE**, com verificação JWT habilitada. A função usa credenciais administrativas exclusivamente no runtime do Supabase. A chave service_role nunca deve ser exposta no frontend ou cadastrada na Vercel.
+
+## Variáveis de ambiente na Vercel
+
+Configure somente estas duas variáveis no projeto Vercel:
+
+| Variável | Valor |
+|---|---|
+| VITE_SUPABASE_URL | https://mpuafvhrvajiucvxdnep.supabase.co |
+| VITE_SUPABASE_ANON_KEY | Chave pública anon do projeto Supabase |
+
+Não configure SUPABASE_SERVICE_ROLE_KEY na Vercel. A aplicação web utiliza exclusivamente a chave pública anon; o isolamento e as permissões são aplicados pelo RLS e pelas RPCs.
+
+## Deploy na Vercel
+
+- Framework preset: Vite
+- Build command: npm run build
+- Output directory: dist
+- Install command: npm install
+
+Após cadastrar as duas variáveis, faça um novo deploy para que o Vite incorpore a configuração ao bundle.
+
+## Desenvolvimento local
+
+Requisitos: Node.js 22 LTS ou superior e npm 10+.
+
 ```bash
 npm install
 cp .env.example .env.local
 npm run dev
 ```
 
-Sem variáveis Supabase, a aplicação abre em modo demonstração. Os dados demonstrativos ficam em memória e não devem ser usados como dados reais nem em produção.
+Sem as variáveis Supabase, o app abre em modo demonstração. Os dados demonstrativos ficam em memória e não devem ser usados como dados reais.
 
-Para conectar um Supabase, preencha `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY` em `.env.local`, aplique as migrations em `supabase/migrations` e conclua a configuração de Auth/organização descrita em `docs/IMPLEMENTATION_STATUS.md`.
+## Validação
 
-## Scripts
 ```bash
-npm run dev
-npm run typecheck
 npm test
+npm run typecheck
 npm run build
 npm run test:ui
 ```
 
-## Regras financeiras
-O motor financeiro em `src/domain/finance` utiliza Decimal.js. Não use `number` para cálculos monetários de domínio. A persistência deve usar PostgreSQL `NUMERIC(14,2)`.
+O GitHub Actions executa testes unitários, TypeScript, build de produção e verificação Deno da Edge Function.
 
-- Custo incorrido = aquisição líquida + despesas diretas incorridas.
-- Custo projetado = custo incorrido + despesas diretas planejadas.
-- Capital desembolsado = pagamentos efetivos líquidos.
-- Obrigações pendentes = aquisição pendente + despesas incorridas ainda não liquidadas.
-- Lucro bruto = preço de venda - custo direto incorrido.
-- Margem de contribuição = lucro bruto - despesas variáveis da venda.
-- ROI = margem de contribuição / custo incorrido.
+## Regras financeiras centrais
 
-O livro `financial_transactions` é a fonte oficial do caixa. Eventos de origem e movimentações devem ser gravados atomicamente por RPC.
+- **Custo incorrido:** aquisição + despesas reconhecidas (incorridas, parciais ou pagas). Despesas planejadas ficam fora.
+- **Custo projetado:** custo incorrido + despesas planejadas.
+- **Capital desembolsado:** saídas de caixa efetivamente liquidadas, separado das obrigações pendentes.
+- **Custo de oportunidade:** taxa mensal da organização, com possível override por filial, aplicada ao capital ao longo do tempo conforme as datas do livro financeiro.
+- **Resultado de contribuição:** receita da venda menos custo incorrido e despesas variáveis.
+- **Lucro líquido ajustado:** resultado de contribuição + retorno bancário/consórcio - custo de oportunidade - custos de garantia - comissões reconhecidas.
+- **Garantia legal:** prazo de referência de 90 dias contado da data de entrega registrada na venda.
+- **Comissões:** snapshot histórico por beneficiário/regra; o pagamento gera saída de caixa sem deduzir a comissão uma segunda vez do resultado.
+- **Devoluções:** registradas como saídas de caixa e abatidas dos recebimentos líquidos da venda.
+- **Livro financeiro:** financial_transactions é a fonte oficial do caixa; eventos que exigem atomicidade são processados por RPC.
 
-## Segurança
-- Nunca exponha `service_role` no frontend.
-- RLS deve permanecer habilitada em todas as tabelas tenant-owned.
+Os cálculos monetários de domínio usam Decimal.js. Não use number para compor valores financeiros.
+
+## Segurança e operação
+
+- Nunca exponha service_role no navegador, repositório ou variáveis públicas da Vercel.
+- RLS deve permanecer habilitado em todas as tabelas tenant-owned.
 - Não use modo demonstração em produção.
-- Esconder botões não substitui autorização.
-- Toda mutação financeira deve ser validada no servidor e registrada em auditoria.
+- Esconder botões não substitui autorização no banco.
+- Toda mutação financeira deve ser validada no servidor e registrada no livro financeiro.
+- A FIPE é um valor de referência informado, não uma integração automática de cotação.
 
 ## Estado da entrega
-A fundação contém interface de demonstração, domínio financeiro, testes e migrations iniciais. Autenticação completa, onboarding de organização, fluxo de venda e demais RPCs operacionais ainda precisam ser finalizados e validados contra um projeto Supabase real. Consulte `docs/IMPLEMENTATION_STATUS.md`.
+
+A base de dados remota está provisionada até a migration **0017**. O app inclui o motor financeiro V2, simulador de teto de compra, gestão de repasse, checklist de vistoria, garantia/pós-venda, receitas extras, comissões, aging e exportações gerenciais PDF/Excel.
+
+A implantação do schema e da Edge Function foi confirmada. A homologação funcional ponta a ponta com usuários reais, convites por e-mail e permissões de cada perfil deve ser realizada com contas de teste antes de liberar o produto para clientes.
