@@ -77,3 +77,45 @@ begin
 end $$;
 revoke all on function public.delete_vehicle_if_unlinked(uuid) from public;
 grant execute on function public.delete_vehicle_if_unlinked(uuid) to authenticated;
+
+-- Arquivamento protegido: preserva o histórico e bloqueia veículos com vínculos financeiros.
+create or replace function public.delete_vehicle_if_unlinked(p_vehicle_id uuid)
+returns void language plpgsql security definer set search_path=public as $$
+declare v public.vehicles;
+begin
+ select * into v from public.vehicles where id=p_vehicle_id and deleted_at is null for update;
+ if not found then raise exception 'Veículo não encontrado ou já arquivado'; end if;
+ if not public.can_access_branch(v.organization_id,v.branch_id,true) then raise exception 'Sem permissão para arquivar este veículo'; end if;
+ if exists(select 1 from public.expenses where vehicle_id=v.id) or exists(select 1 from public.sales where vehicle_id=v.id) or exists(select 1 from public.financial_transactions where vehicle_id=v.id) then
+  raise exception 'Não é possível excluir: este veículo possui despesas, vendas ou movimentações financeiras vinculadas';
+ end if;
+ update public.vehicles set deleted_at=now() where id=v.id;
+end $$;
+revoke all on function public.delete_vehicle_if_unlinked(uuid) from public;
+grant execute on function public.delete_vehicle_if_unlinked(uuid) to authenticated;
+
+-- Member management is performed through role-checked operations.
+drop policy if exists org_members_admin on public.organization_memberships;
+create policy org_members_admin_delete on public.organization_memberships for delete
+ using(public.has_org_role(organization_id,array['owner','admin']::public.org_role[]));
+
+create or replace function public.manage_org_member(p_org uuid,p_user uuid,p_role public.org_role,p_active boolean)
+returns void language plpgsql security definer set search_path=public as $$
+declare v_actor_role public.org_role; v_target_role public.org_role; v_owners integer;
+begin
+ select role into v_actor_role from public.organization_memberships
+ where organization_id=p_org and user_id=auth.uid() and is_active;
+ if v_actor_role is null or v_actor_role not in ('owner','admin') then raise exception 'Sem permissão para administrar membros'; end if;
+ select role into v_target_role from public.organization_memberships
+ where organization_id=p_org and user_id=p_user for update;
+ if not found then raise exception 'Membro não encontrado'; end if;
+ if v_actor_role='admin' and (v_target_role='owner' or p_role in ('owner','admin')) then raise exception 'Administrador não pode alterar ou conceder perfil de proprietário/administrador'; end if;
+ if v_target_role='owner' and (p_role<>'owner' or not p_active) then
+  select count(*) into v_owners from public.organization_memberships where organization_id=p_org and role='owner' and is_active;
+  if v_owners<=1 then raise exception 'A organização precisa manter ao menos um proprietário ativo'; end if;
+  if v_actor_role<>'owner' then raise exception 'Somente o proprietário pode alterar outro proprietário'; end if;
+ end if;
+ update public.organization_memberships set role=p_role,is_active=p_active where organization_id=p_org and user_id=p_user;
+end $$;
+revoke all on function public.manage_org_member(uuid,uuid,public.org_role,boolean) from public;
+grant execute on function public.manage_org_member(uuid,uuid,public.org_role,boolean) to authenticated;
