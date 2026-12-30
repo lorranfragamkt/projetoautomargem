@@ -3,10 +3,10 @@ import {demoStore} from './demo/demoStore';
 import type {Expense,FinancialTransaction} from '../types/database';
 import Decimal from 'decimal.js';
 
-export async function listExpenses(orgId:string,vehicleId?:string):Promise<Expense[]> {
+export async function listExpenses(orgId:string,vehicleId?:string,branchId?:string):Promise<Expense[]> {
  if(dataMode==='demo') return demoStore.expenses.filter(e=>e.organization_id===orgId&&(!vehicleId||e.vehicle_id===vehicleId));
  let q=requireSupabase().from('expenses').select('*').eq('organization_id',orgId).order('expense_date',{ascending:false});
- if(vehicleId) q=q.eq('vehicle_id',vehicleId);
+ if(vehicleId) q=q.eq('vehicle_id',vehicleId);if(branchId)q=q.eq('branch_id',branchId);
  const {data,error}=await q; if(error) throw error; return (data??[]) as Expense[];
 }
 export async function createExpense(input:Omit<Expense,'id'|'created_at'>):Promise<Expense> {
