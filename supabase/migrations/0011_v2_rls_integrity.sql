@@ -78,7 +78,7 @@ begin
      where id=new.sale_id and organization_id=new.organization_id and vehicle_id=new.vehicle_id;
     if not found then raise exception 'Venda informada não pertence ao veículo/organização'; end if;
     if new.legal_window_end is null then
-      new.legal_window_end := s.sale_date + 90;
+      new.legal_window_end := coalesce(s.delivery_date,s.sale_date) + 90;
     end if;
   end if;
   if new.status='resolved' and new.resolved_at is null then new.resolved_at := now(); end if;

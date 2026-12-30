@@ -16,6 +16,9 @@ alter table public.branches
   add column if not exists opportunity_rate numeric(9,6)
     check (opportunity_rate is null or opportunity_rate between 0 and 100);
 
+alter table public.sales
+  add column if not exists delivery_date date;
+
 alter table public.vehicles
   add column if not exists fipe_value numeric(14,2)
     check (fipe_value is null or fipe_value >= 0),
