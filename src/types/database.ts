@@ -1183,6 +1183,15 @@ export type Database = {
         Args: { p_reason: string; p_sale_id: string }
         Returns: undefined
       }
+      create_commission_snapshot: {
+        Args: {
+          p_beneficiary_role: string
+          p_beneficiary_user_id: string
+          p_rule_id: string
+          p_sale_id: string
+        }
+        Returns: string
+      }
       delete_vehicle_if_unlinked: {
         Args: { p_vehicle_id: string }
         Returns: undefined
@@ -1208,6 +1217,7 @@ export type Database = {
         Args: { p_expense_id: string }
         Returns: undefined
       }
+      pay_commission: { Args: { p_commission_id: string }; Returns: string }
       record_expense_payment: {
         Args: {
           p_amount: number
@@ -1232,6 +1242,17 @@ export type Database = {
           p_classification?: string
           p_notes?: string
           p_sale_id: string
+        }
+        Returns: string
+      }
+      record_sale_with_delivery: {
+        Args: {
+          p_customer_name?: string
+          p_delivery_date: string
+          p_gross_amount: number
+          p_sale_date: string
+          p_variable_costs?: number
+          p_vehicle_id: string
         }
         Returns: string
       }
@@ -1454,7 +1475,6 @@ export const Constants = {
     },
   },
 } as const
-
 
 // Application-facing aliases. Database above is generated from the live Supabase schema.
 export type UUID = string;
