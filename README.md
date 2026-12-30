@@ -15,7 +15,7 @@ SaaS de gestão financeira e operacional por veículo para lojas independentes d
 
 O projeto Supabase de produção **Projeto Auto Margem** (referência **mpuafvhrvajiucvxdnep**) está provisionado.
 
-- Migrations **0001 a 0017** aplicadas em sequência e registradas no histórico remoto.
+- Migrations **0001 a 0018** aplicadas em sequência e registradas no histórico remoto.
 - 17 tabelas no schema **public**, todas com RLS habilitado.
 - Políticas de acesso por organização e filial nas tabelas multi-tenant.
 - Bucket privado **auto-margem-documents**, com limite de 20 MB e quatro políticas de Storage.
@@ -96,6 +96,6 @@ Os cálculos monetários de domínio usam Decimal.js. Não use number para compo
 
 ## Estado da entrega
 
-A base de dados remota está provisionada até a migration **0017**. O app inclui o motor financeiro V2, simulador de teto de compra, gestão de repasse, checklist de vistoria, garantia/pós-venda, receitas extras, comissões, aging e exportações gerenciais PDF/Excel.
+A base de dados remota está provisionada até a migration **0018**. O app inclui o motor financeiro V2, simulador de teto de compra, gestão de repasse, checklist de vistoria, garantia/pós-venda, receitas extras, comissões, aging e exportações gerenciais PDF/Excel.
 
 A implantação do schema e da Edge Function foi confirmada. A homologação funcional ponta a ponta com usuários reais, convites por e-mail e permissões de cada perfil deve ser realizada com contas de teste antes de liberar o produto para clientes.
