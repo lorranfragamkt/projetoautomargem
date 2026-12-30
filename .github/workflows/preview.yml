@@ -4,6 +4,7 @@ on:
     branches: [main]
     paths:
       - 'src/**'
+      - 'README.md'
       - 'supabase/**'
       - 'tests/**'
       - 'package.json'
