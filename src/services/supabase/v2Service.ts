@@ -1,3 +1,4 @@
+import Decimal from "decimal.js";
 import { dataMode, requireSupabase } from "../../lib/supabase";
 import { demoStore } from "../demo/demoStore";
 import type { Commission, CommissionRule, FinancialTransaction, VehicleChecklist, WarrantyClaim } from "../../types/database";
@@ -7,7 +8,7 @@ export async function listWarrantyClaims(vehicleId: string): Promise<WarrantyCla
  if (error) throw error; return (data ?? []) as WarrantyClaim[];
 }
 export async function createWarrantyClaim(input: Omit<WarrantyClaim, "id" | "total_cost" | "created_at" | "updated_at">): Promise<WarrantyClaim> {
- if (dataMode === "demo") { const row: WarrantyClaim = { ...input, id: crypto.randomUUID(), total_cost: (Number(input.parts_cost) + Number(input.labor_cost) + Number(input.other_cost)).toFixed(2), created_at: new Date().toISOString(), updated_at: new Date().toISOString() }; demoStore.warrantyClaims.unshift(row); return row; }
+ if (dataMode === "demo") { const row: WarrantyClaim = { ...input, id: crypto.randomUUID(), total_cost: new Decimal(input.parts_cost).plus(input.labor_cost).plus(input.other_cost).toFixed(2), created_at: new Date().toISOString(), updated_at: new Date().toISOString() }; demoStore.warrantyClaims.unshift(row); return row; }
  const { data, error } = await requireSupabase().from("warranty_claims").insert(input).select("*").single();
  if (error) throw error; return data as WarrantyClaim;
 }
@@ -15,7 +16,7 @@ export async function updateWarrantyClaim(id: string, input: Pick<WarrantyClaim,
  if (dataMode === "demo") {
   const claim = demoStore.warrantyClaims.find(x => x.id === id); if (!claim) throw new Error("Ocorrência não encontrada.");
   Object.assign(claim, input, { updated_at: new Date().toISOString(), resolved_at: input.status === "resolved" ? new Date().toISOString() : null });
-  claim.total_cost = (Number(claim.parts_cost) + Number(claim.labor_cost) + Number(claim.other_cost)).toFixed(2); return;
+  claim.total_cost = new Decimal(claim.parts_cost).plus(claim.labor_cost).plus(claim.other_cost).toFixed(2); return;
  }
  const { error } = await requireSupabase().from("warranty_claims").update(input).eq("id", id);
  if (error) throw error;
@@ -57,8 +58,9 @@ export async function createCommissionSnapshot(input: { saleId: string; benefici
   const rule = demoStore.commissionRules.find(x => x.id === input.ruleId && x.beneficiary_role === input.beneficiaryRole && x.is_active);
   if (!sale || !rule) throw new Error("Venda ou regra de comissão inválida.");
   const vehicle = demoStore.vehicles.find(x => x.id === sale.vehicle_id);
-  const base = rule.calculation_basis === "sale_amount" ? Number(sale.gross_amount) : Math.max(0, Number(sale.gross_amount) - Number(sale.variable_costs) - Number(vehicle?.acquisition_amount ?? 0));
-  const amount = rule.calculation_type === "percentage" ? base * Number(rule.rate) / 100 : Number(rule.rate);
+  const incurredExpenses = demoStore.expenses.filter(x => x.vehicle_id === sale.vehicle_id && ["incurred","partially_paid","paid"].includes(x.status)).reduce((sum,x)=>sum.plus(x.amount),new Decimal(0));
+  const base = rule.calculation_basis === "sale_amount" ? new Decimal(sale.gross_amount) : Decimal.max(0,new Decimal(sale.gross_amount).minus(sale.variable_costs).minus(vehicle?.acquisition_amount ?? 0).minus(incurredExpenses));
+  const amount = rule.calculation_type === "percentage" ? base.mul(rule.rate).div(100) : new Decimal(rule.rate);
   const row: Commission = { id: crypto.randomUUID(), organization_id: sale.organization_id, branch_id: sale.branch_id, sale_id: sale.id, vehicle_id: sale.vehicle_id, rule_id: rule.id, beneficiary_user_id: input.beneficiaryUserId, beneficiary_role: input.beneficiaryRole, calculation_basis: rule.calculation_basis, base_amount: base.toFixed(2), rate: String(rule.rate), amount: amount.toFixed(2), status: "pending", earned_at: new Date().toISOString(), approved_at: null, paid_at: null };
   demoStore.commissions.push(row); return row.id;
  }
@@ -78,7 +80,7 @@ export async function payCommission(commissionId: string): Promise<string> {
  if (error) throw error; return data as string;
 }
 export async function recordExtraSaleRevenue(input: { organization_id: string; branch_id: string; vehicle_id: string; sale_id: string; kind: "retorno_bancario" | "consorcio"; amount: string; occurred_at?: string; description: string; idempotency_key?: string }): Promise<FinancialTransaction> {
- if (Number(input.amount) <= 0 || !Number.isFinite(Number(input.amount))) throw new Error("Informe um valor positivo.");
+ if (!new Decimal(input.amount).isFinite() || new Decimal(input.amount).lte(0)) throw new Error("Informe um valor positivo.");
  const row: FinancialTransaction = { id: crypto.randomUUID(), organization_id: input.organization_id, branch_id: input.branch_id, vehicle_id: input.vehicle_id, sale_id: input.sale_id, kind: input.kind, direction: "in", amount: input.amount, occurred_at: input.occurred_at ?? new Date().toISOString(), expense_id: null, receipt_id: null, description: input.description, idempotency_key: input.idempotency_key ?? null };
  if (dataMode === "demo") { demoStore.transactions.unshift(row); return row; }
  const { data, error } = await requireSupabase().from("financial_transactions").insert(row).select("*").single();
