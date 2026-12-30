@@ -1,13 +1,13 @@
 export type UUID=string;
 export type OrgRole='owner'|'admin'|'manager'|'finance'|'sales'|'viewer';
 export type VehicleStatus='preparation'|'available'|'reserved'|'sold'|'transferred';
-export type ExpenseStatus='planned'|'incurred'|'paid'|'reversed';
+export type ExpenseStatus='planned'|'incurred'|'partially_paid'|'paid'|'reversed';
 export type SaleStatus='confirmed'|'cancelled';
 export interface Organization{id:UUID;name:string;slug:string;created_at:string}
 export interface Branch{id:UUID;organization_id:UUID;name:string;is_active:boolean}
 export interface Vehicle{id:UUID;organization_id:UUID;branch_id:UUID;internal_code:string;plate:string|null;brand:string;model:string;model_year:number|null;color:string|null;acquisition_date:string;acquisition_amount:string;status:VehicleStatus;notes:string|null;created_at:string;updated_at:string}
-export interface Expense{id:UUID;organization_id:UUID;branch_id:UUID;vehicle_id:UUID|null;category_id:UUID|null;description:string;amount:string;expense_date:string;due_date:string|null;status:ExpenseStatus;is_vehicle_direct:boolean;planned_at:string|null;incurred_at:string|null;paid_at:string|null;reversed_at:string|null;reversal_reason:string|null;created_at:string}
+export interface Expense{id:UUID;organization_id:UUID;branch_id:UUID;vehicle_id:UUID|null;category_id:UUID|null;description:string;amount:string;amount_paid:string;expense_date:string;due_date:string|null;status:ExpenseStatus;is_vehicle_direct:boolean;planned_at:string|null;incurred_at:string|null;paid_at:string|null;reversed_at:string|null;reversal_reason:string|null;created_at:string}
 export interface Sale{id:UUID;organization_id:UUID;branch_id:UUID;vehicle_id:UUID;status:SaleStatus;sale_date:string;gross_amount:string;variable_costs:string;customer_name:string|null;cancelled_at:string|null;cancellation_reason:string|null;created_at:string}
 export interface SaleReceipt{id:UUID;sale_id:UUID;amount:string;received_at:string;classification:'sale_payment'|'excess'|'refund';notes:string|null}
-export interface FinancialTransaction{id:UUID;organization_id:UUID;branch_id:UUID;kind:string;direction:'in'|'out';amount:string;occurred_at:string;vehicle_id:UUID|null;expense_id:UUID|null;sale_id:UUID|null;receipt_id:UUID|null;description:string;idempotency_key:string|null}
+export interface FinancialTransaction{id:UUID;organization_id:UUID;branch_id:UUID;kind:string;direction:'in'|'out';amount:string;occurred_at:string;vehicle_id:string|null;expense_id:string|null;sale_id:string|null;receipt_id:string|null;description:string;idempotency_key:string|null}
 export interface FinancialSnapshot{acquisitionCost:string;incurredExpenses:string;plannedExpenses:string;capitalDisbursed:string;outstandingObligations:string;incurredCost:string;projectedCost:string;grossProfit:string|null;contributionResult:string|null;receivedAmount:string;accountsReceivable:string;marginPercent:string|null;roiPercent:string|null}
