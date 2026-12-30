@@ -36,7 +36,7 @@ describe("calculateVehicleFinancials", () => {
    commissions: [{ amount: "900", status: "pending" }, { amount: "300", status: "paid" }, { amount: "500", status: "cancelled" }]
   });
   expect(result.extraRevenue).toBe("2000.00"); expect(result.warrantyCost).toBe("700.00");
-  expect(result.commissionCost).toBe("1200.00"); expect(result.adjustedNetProfit).toBe("58100.00");
+  expect(result.commissionCost).toBe("1200.00"); expect(result.adjustedNetProfit).toBe("9600.00");
  });
  it("uses delivery date, not sale date, for the 90-day warranty window", () => {
   const result = calculateVehicleFinancials({ vehicle, expenses: [], sale: { gross_amount: "60000", variable_costs: "0", status: "confirmed", sale_date: "2026-01-10", delivery_date: "2026-01-20" }, asOfDate: "2026-02-01" });

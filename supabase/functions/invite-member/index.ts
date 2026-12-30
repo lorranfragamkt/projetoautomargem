@@ -12,7 +12,7 @@ Deno.serve(async(req:Request)=>{
   const{data:userData,error:userError}=await userClient.auth.getUser(token);if(userError||!userData.user)return json({error:'Sessão inválida'},401);
   const body=await req.json(),organizationId=String(body.organization_id??''),email=String(body.email??'').trim().toLowerCase(),role=String(body.role??''),branchId=body.branch_id?String(body.branch_id):null;
   if(!organizationId||!email||!email.includes('@'))return json({error:'Informe organização e e-mail válidos'},400);
-  const allowed=['admin','manager','finance','sales','viewer'];if(!allowed.includes(role))return json({error:'Perfil de acesso inválido'},400);
+  const allowed=['admin','manager','finance','sales','capturer','workshop','viewer'];if(!allowed.includes(role))return json({error:'Perfil de acesso inválido'},400);
   const{data:caller,error:callerError}=await admin.from('organization_memberships').select('role,is_active').eq('organization_id',organizationId).eq('user_id',userData.user.id).maybeSingle();
   if(callerError||!caller?.is_active||!['owner','admin'].includes(caller.role))return json({error:'Somente proprietário ou administrador pode convidar usuários'},403);
   if(caller.role==='admin'&&role==='admin')return json({error:'Administrador não pode conceder perfil de administrador'},403);
