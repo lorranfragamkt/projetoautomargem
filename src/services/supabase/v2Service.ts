@@ -11,6 +11,15 @@ export async function createWarrantyClaim(input: Omit<WarrantyClaim, "id" | "tot
  const { data, error } = await requireSupabase().from("warranty_claims").insert(input).select("*").single();
  if (error) throw error; return data as WarrantyClaim;
 }
+export async function updateWarrantyClaim(id: string, input: Pick<WarrantyClaim, "status" | "diagnosis" | "resolution" | "supplier_name" | "parts_cost" | "labor_cost" | "other_cost">): Promise<void> {
+ if (dataMode === "demo") {
+  const claim = demoStore.warrantyClaims.find(x => x.id === id); if (!claim) throw new Error("Ocorrência não encontrada.");
+  Object.assign(claim, input, { updated_at: new Date().toISOString(), resolved_at: input.status === "resolved" ? new Date().toISOString() : null });
+  claim.total_cost = (Number(claim.parts_cost) + Number(claim.labor_cost) + Number(claim.other_cost)).toFixed(2); return;
+ }
+ const { error } = await requireSupabase().from("warranty_claims").update(input).eq("id", id);
+ if (error) throw error;
+}
 export async function listVehicleChecklist(vehicleId: string): Promise<VehicleChecklist[]> {
  if (dataMode === "demo") return demoStore.checklists.filter(x => x.vehicle_id === vehicleId).sort((a,b)=>b.created_at.localeCompare(a.created_at));
  const { data, error } = await requireSupabase().from("vehicle_checklists").select("*").eq("vehicle_id", vehicleId).order("created_at", { ascending: false });
