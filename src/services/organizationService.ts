@@ -1,3 +1,2 @@
-import{requireSupabase,dataMode}from'../lib/supabase';import type{Organization}from'../types/database';
+import{requireSupabase,dataMode}from'../lib/supabase';
 export async function bootstrapOrganization(name:string,slug:string,branchName='Matriz'):Promise<{organization_id:string;branch_id:string}>{if(dataMode==='demo')return{organization_id:'demo-org',branch_id:'demo-branch'};const{data,error}=await requireSupabase().rpc('bootstrap_organization',{p_name:name,p_slug:slug,p_branch_name:branchName});if(error)throw error;return data as{organization_id:string;branch_id:string};}
-export async function listOrganizations():Promise<Organization[]>{if(dataMode==='demo')return[{id:'demo-org',name:'Loja Demonstração',slug:'demo',created_at:new Date().toISOString()}];const{data,error}=await requireSupabase().from('organizations').select('*').order('created_at');if(error)throw error;return(data??[])as Organization[];}
