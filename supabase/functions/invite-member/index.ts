@@ -5,7 +5,8 @@ Deno.serve(async(req:Request)=>{
  if(req.method==='OPTIONS')return new Response('ok',{headers:cors});
  if(req.method!=='POST')return json({error:'Método não permitido'},405);
  try{
-  const url=Deno.env.get('SUPABASE_URL'),anon=Deno.env.get('SUPABASE_ANON_KEY'),serviceKey=Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+  const readDefaultKey=(name:string)=>{try{const keys=JSON.parse(Deno.env.get(name)??'{}');return typeof keys.default==='string'?keys.default:null;}catch{return null;}};
+  const url=Deno.env.get('SUPABASE_URL'),anon=readDefaultKey('SUPABASE_PUBLISHABLE_KEYS')??Deno.env.get('SUPABASE_ANON_KEY'),serviceKey=readDefaultKey('SUPABASE_SECRET_KEYS')??Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
   if(!url||!anon||!serviceKey)return json({error:'Configuração administrativa do Supabase ausente'},500);
   const auth=req.headers.get('Authorization');if(!auth?.startsWith('Bearer '))return json({error:'Autenticação obrigatória'},401);
   const token=auth.slice(7),userClient=createClient(url,anon,{global:{headers:{Authorization:'Bearer '+token}}}),admin=createClient(url,serviceKey);
@@ -24,9 +25,8 @@ Deno.serve(async(req:Request)=>{
   const newUser=inviteData.user;
   const{error:memberError}=await admin.from('organization_memberships').upsert({organization_id:organizationId,user_id:newUser.id,role,is_active:true},{onConflict:'organization_id,user_id'});
   if(memberError)return json({error:'Convite enviado, mas falhou ao provisionar o perfil: '+memberError.message},500);
-  const selected=branchId?branches:branches;
   const write=role!=='viewer';
-  const rows=selected.map(b=>({organization_id:organizationId,branch_id:b.id,user_id:newUser.id,can_read:true,can_write:write}));
+  const rows=branches.map(b=>({organization_id:organizationId,branch_id:b.id,user_id:newUser.id,can_read:true,can_write:write}));
   const{error:branchMemberError}=await admin.from('branch_memberships').upsert(rows,{onConflict:'branch_id,user_id'});
   if(branchMemberError)return json({error:'Convite criado, mas falhou ao provisionar acesso às filiais: '+branchMemberError.message},500);
   return json({success:true,user_id:newUser.id});
