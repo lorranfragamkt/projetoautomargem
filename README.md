@@ -25,7 +25,7 @@ O projeto Supabase de produção **Projeto Auto Margem** (referência **mpuafvhr
 
 ### Edge Function
 
-A função **invite-member** está implantada no projeto Supabase, status **ACTIVE**, com verificação JWT habilitada. A função usa credenciais administrativas exclusivamente no runtime do Supabase. A chave service_role nunca deve ser exposta no frontend ou cadastrada na Vercel.
+A função **invite-member** está implantada no projeto Supabase, status **ACTIVE**, com verificação JWT habilitada. Ela lê SUPABASE_URL, SUPABASE_PUBLISHABLE_KEYS e SUPABASE_SECRET_KEYS do ambiente gerenciado do Supabase, com fallback para as variáveis legadas SUPABASE_ANON_KEY e SUPABASE_SERVICE_ROLE_KEY. Não exige secrets customizados para essas chaves padrão. A chave administrativa é usada exclusivamente no runtime da Edge Function e nunca deve ser exposta no frontend ou cadastrada na Vercel. Os valores das chaves não são registrados no README nem em logs.
 
 ## Variáveis de ambiente na Vercel
 
