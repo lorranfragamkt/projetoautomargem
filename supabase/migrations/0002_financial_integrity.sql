@@ -61,3 +61,19 @@ begin
 end $$;
 revoke all on function public.bootstrap_organization(text,text,text) from public;
 grant execute on function public.bootstrap_organization(text,text,text) to authenticated;
+
+-- Arquivamento protegido: preserva o histórico e bloqueia veículos com vínculos financeiros.
+create or replace function public.delete_vehicle_if_unlinked(p_vehicle_id uuid)
+returns void language plpgsql security definer set search_path=public as $$
+declare v public.vehicles;
+begin
+ select * into v from public.vehicles where id=p_vehicle_id and deleted_at is null for update;
+ if not found then raise exception 'Veículo não encontrado ou já arquivado'; end if;
+ if not public.can_access_branch(v.organization_id,v.branch_id,true) then raise exception 'Sem permissão para arquivar este veículo'; end if;
+ if exists(select 1 from public.expenses where vehicle_id=v.id) or exists(select 1 from public.sales where vehicle_id=v.id) or exists(select 1 from public.financial_transactions where vehicle_id=v.id) then
+  raise exception 'Não é possível excluir: este veículo possui despesas, vendas ou movimentações financeiras vinculadas';
+ end if;
+ update public.vehicles set deleted_at=now() where id=v.id;
+end $$;
+revoke all on function public.delete_vehicle_if_unlinked(uuid) from public;
+grant execute on function public.delete_vehicle_if_unlinked(uuid) to authenticated;
