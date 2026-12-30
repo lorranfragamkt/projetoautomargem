@@ -33,6 +33,7 @@ export interface VehicleFinancialInput {
  warrantyClaims?: Pick<WarrantyClaim, "total_cost" | "status">[];
  commissions?: Pick<Commission, "amount" | "status">[];
  extraTransactions?: Pick<FinancialTransaction, "amount" | "kind" | "direction">[];
+ capitalTransactions?: Pick<FinancialTransaction, "amount" | "kind" | "direction" | "occurred_at">[];
 }
 
 /** Separates economic recognition from cash settlement. Planned and reversed expenses never inflate incurred cost. */
@@ -41,7 +42,7 @@ export function calculateVehicleFinancials(input: VehicleFinancialInput): Financ
  const incurred = input.expenses.filter(e => ["incurred", "partially_paid", "paid"].includes(e.status));
  const incurredExpenses = incurred.reduce((sum, e) => sum.plus(dec(e.amount)), ZERO);
  const plannedExpenses = input.expenses.filter(e => e.status === "planned").reduce((sum, e) => sum.plus(dec(e.amount)), ZERO);
- const paidExpenseCash = input.expenses.reduce((sum, e) => sum.plus(dec(e.amount_paid ?? (e.status === "paid" ? e.amount : 0))), ZERO);
+ const paidExpenseCash = input.expenses.filter(e => e.status !== "reversed").reduce((sum, e) => sum.plus(dec(e.amount_paid ?? (e.status === "paid" ? e.amount : 0))), ZERO);
  const outstanding = incurred.reduce((sum, e) => sum.plus(Decimal.max(ZERO, dec(e.amount).minus(dec(e.amount_paid)))), ZERO);
  const incurredCost = acquisition.plus(incurredExpenses);
  const projectedCost = incurredCost.plus(plannedExpenses);
@@ -66,7 +67,15 @@ export function calculateVehicleFinancials(input: VehicleFinancialInput): Financ
  const monthlyRate = dec(input.monthlyOpportunityRate);
  if (monthlyRate.lt(0) || monthlyRate.gt(100)) throw new Error("A taxa mensal de oportunidade deve estar entre 0% e 100%.");
  const dailyOpportunity = capitalDisbursed.mul(monthlyRate).div(100).div(30);
- const accumulatedOpportunity = dailyOpportunity.mul(daysInStock);
+ const accumulatedOpportunity = input.capitalTransactions?.length
+  ? Decimal.max(ZERO, input.capitalTransactions.reduce((sum, tx) => {
+    const days = differenceInCalendarDays(tx.occurred_at.slice(0, 10), stockEnd);
+    const cost = dec(tx.amount).mul(monthlyRate).div(100).div(30).mul(days);
+    if (tx.direction === "out" && (tx.kind === "acquisition" || tx.kind === "expense_payment")) return sum.plus(cost);
+    if (tx.direction === "in" && tx.kind === "reversal") return sum.minus(cost);
+    return sum;
+   }, ZERO))
+  : dailyOpportunity.mul(daysInStock);
 
  const warrantyCost = (input.warrantyClaims ?? []).reduce((sum, claim) => sum.plus(dec(claim.total_cost)), ZERO);
  // Commission snapshots are counted once as earned cost. commission_payment ledger rows are cash settlement only.

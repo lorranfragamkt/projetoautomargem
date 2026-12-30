@@ -7,7 +7,7 @@ export async function getVehicleFinancialSnapshot(vehicleId: string, asOfDate?: 
  if (dataMode === "demo") {
   const vehicle = demoStore.vehicles.find(x => x.id === vehicleId); if (!vehicle) throw new Error("Veículo não encontrado.");
   const sale = demoStore.sales.filter(x => x.vehicle_id === vehicleId && x.status === "confirmed").at(-1) ?? null;
-  return calculateVehicleFinancials({ vehicle, expenses: demoStore.expenses.filter(x => x.vehicle_id === vehicleId), sale, receipts: sale ? demoStore.receipts.filter(x => x.sale_id === sale.id) : [], warrantyClaims: demoStore.warrantyClaims.filter(x => x.vehicle_id === vehicleId), commissions: sale ? demoStore.commissions.filter(x => x.sale_id === sale.id) : [], extraTransactions: demoStore.transactions.filter(x => x.vehicle_id === vehicleId), asOfDate });
+  return calculateVehicleFinancials({ vehicle, expenses: demoStore.expenses.filter(x => x.vehicle_id === vehicleId), sale, receipts: sale ? demoStore.receipts.filter(x => x.sale_id === sale.id) : [], warrantyClaims: demoStore.warrantyClaims.filter(x => x.vehicle_id === vehicleId), commissions: sale ? demoStore.commissions.filter(x => x.sale_id === sale.id) : [], extraTransactions: demoStore.transactions.filter(x => x.vehicle_id === vehicleId), capitalTransactions: demoStore.transactions.filter(x => x.vehicle_id === vehicleId), asOfDate });
  }
  const client = requireSupabase();
  const { data: vehicle, error: vehicleError } = await client.from("vehicles").select("*").eq("id", vehicleId).single();
@@ -24,13 +24,13 @@ export async function getVehicleFinancialSnapshot(vehicleId: string, asOfDate?: 
   sale ? client.from("sale_receipts").select("*").eq("sale_id", sale.id) : Promise.resolve({ data: [], error: null }),
   client.from("warranty_claims").select("*").eq("vehicle_id", vehicleId),
   sale ? client.from("commissions").select("*").eq("sale_id", sale.id) : Promise.resolve({ data: [], error: null }),
-  client.from("financial_transactions").select("amount,kind,direction").eq("vehicle_id", vehicleId)
+  client.from("financial_transactions").select("amount,kind,direction,occurred_at").eq("vehicle_id", vehicleId)
  ]);
  for (const result of [receiptsResult, claimsResult, commissionsResult, transactionsResult]) if (result.error) throw result.error;
  return calculateVehicleFinancials({
   vehicle, expenses: expensesResult.data ?? [], sale, receipts: receiptsResult.data ?? [],
   monthlyOpportunityRate: branchResult.data?.opportunity_rate ?? orgResult.data?.opportunity_rate ?? 0,
   warrantyClaims: claimsResult.data ?? [], commissions: commissionsResult.data ?? [],
-  extraTransactions: transactionsResult.data ?? [], asOfDate
+  extraTransactions: transactionsResult.data ?? [], capitalTransactions: transactionsResult.data ?? [], asOfDate
  });
 }
