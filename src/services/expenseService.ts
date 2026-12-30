@@ -1,6 +1,6 @@
 import {requireSupabase,dataMode} from '../lib/supabase';
 import {demoStore} from './demo/demoStore';
-import type {Expense} from '../types/database';
+import type {Expense,FinancialTransaction} from '../types/database';
 import Decimal from 'decimal.js';
 
 export async function listExpenses(orgId:string,vehicleId?:string):Promise<Expense[]> {
@@ -29,6 +29,7 @@ export async function recordExpensePayment(id:string,amount:string,key:string):P
   e.amount_paid=paid.toFixed(2);
   e.status=paid.eq(e.amount)?'paid':'partially_paid';
   e.paid_at=paid.eq(e.amount)?new Date().toISOString():null;
+  const tx:FinancialTransaction={id:crypto.randomUUID(),organization_id:e.organization_id,branch_id:e.branch_id,kind:'expense_payment',direction:'out',amount:payment.toFixed(2),occurred_at:new Date().toISOString(),vehicle_id:e.vehicle_id,expense_id:e.id,sale_id:null,receipt_id:null,description:'Pagamento: '+e.description,idempotency_key:key};demoStore.transactions.unshift(tx);
   return 'demo-payment-'+key;
  }
  const {data,error}=await requireSupabase().rpc('record_expense_payment',{p_expense_id:id,p_amount:payment.toFixed(2),p_idempotency_key:key});
